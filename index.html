@@ -822,14 +822,38 @@
         }
 
         /* 重命名输入框 */
+        .rename-field {
+            margin-bottom: 15px;
+        }
+
+        .rename-label {
+            display: block;
+            margin-bottom: 8px;
+            font-size: 13px;
+            color: var(--text-secondary);
+        }
+
         .rename-input {
-            padding: 4px 8px;
-            border: 1px solid var(--primary);
-            border-radius: 4px;
-            font-size: 14px;
-            background: var(--card-bg);
-            color: var(--text);
             width: 100%;
+            padding: 12px;
+            border: 2px solid var(--border);
+            border-radius: 6px;
+            font-size: 14px;
+            background: var(--bg);
+            color: var(--text);
+            transition: var(--transition);
+            outline: none;
+        }
+
+        .rename-input:focus {
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(64, 158, 255, 0.1);
+        }
+
+        .rename-hint {
+            font-size: 12px;
+            color: var(--text-muted);
+            margin-top: 8px;
         }
 
         /* 复选框 */
@@ -1100,17 +1124,21 @@
 
     <!-- 重命名弹窗 -->
     <div class="modal-overlay" id="renameModal">
-        <div class="modal" style="max-width: 500px;">
+        <div class="modal" style="max-width: 450px;">
             <div class="modal-header">
-                <h2>✏️ 重命名</h2>
+                <h2>✏️ 重命名项目</h2>
                 <button class="modal-close" id="closeRenameModal">&times;</button>
             </div>
             <div class="modal-body">
-                <input type="text" id="renameInput" class="rename-input" style="width: 100%; padding: 10px;">
+                <div class="rename-field">
+                    <label class="rename-label" for="renameInput">请输入新的名称：</label>
+                    <input type="text" id="renameInput" class="rename-input" placeholder="输入名称..." autocomplete="off">
+                    <p class="rename-hint">提示：名称不能包含特殊字符 \ / : * ? " < > |</p>
+                </div>
             </div>
             <div class="modal-footer">
                 <button class="btn btn-outline" id="cancelRename">取消</button>
-                <button class="btn btn-primary" id="confirmRename">确认</button>
+                <button class="btn btn-primary" id="confirmRename">确认重命名</button>
             </div>
         </div>
     </div>
@@ -1167,6 +1195,7 @@
             logs: JSON.parse(localStorage.getItem('fileLogs') || '[]'),
             uploadFiles: [],
             contextMenuTarget: null,
+            renamingFile: null,
         };
 
         // ==================== 工具函数 ====================
@@ -1539,7 +1568,15 @@
                             state.selectedFiles.clear();
                             this.loadFiles();
                         } else {
-                            this.previewFile(name);
+                            // 点击文件不再触发预览，改为选中/取消选中
+                            const cb = item.querySelector('.file-checkbox');
+                            cb.checked = !cb.checked;
+                            if (cb.checked) {
+                                state.selectedFiles.add(name);
+                            } else {
+                                state.selectedFiles.delete(name);
+                            }
+                            this.updateSelection();
                         }
                     });
                 });
@@ -1738,13 +1775,39 @@
             },
 
             async renameFile(filename) {
-                const newName = prompt('请输入新名称:', filename.replace(/\/$/, ''));
-                if (!newName || newName === filename.replace(/\/$/, '')) return;
+                state.renamingFile = filename;
+                const input = document.getElementById('renameInput');
+                input.value = filename.replace(/\/$/, '');
+                document.getElementById('renameModal').classList.add('active');
+                setTimeout(() => {
+                    input.focus();
+                    const dotIndex = input.value.lastIndexOf('.');
+                    if (dotIndex > 0 && !filename.endsWith('/')) {
+                        input.setSelectionRange(0, dotIndex);
+                    } else {
+                        input.select();
+                    }
+                }, 100);
+            },
+
+            async confirmRename() {
+                const filename = state.renamingFile;
+                const newName = document.getElementById('renameInput').value.trim();
+                
+                if (!newName || newName === filename.replace(/\/$/, '')) {
+                    this.closeRenameModal();
+                    return;
+                }
+
+                // 基本校验
+                if (/[\\/:*?"<>|]/.test(newName)) {
+                    showToast('名称包含非法字符', 'error');
+                    return;
+                }
 
                 const destinationName = filename.endsWith('/') ? newName + '/' : newName;
 
                 try {
-                    // 使用 WebDAV MOVE 方法
                     const response = await fetch(state.currentPath + encodeURIComponent(filename), {
                         method: 'MOVE',
                         headers: {
@@ -1755,6 +1818,7 @@
                     if (response.ok) {
                         showToast('重命名成功', 'success');
                         Logger.add(`重命名: ${filename} → ${destinationName}`, 'success');
+                        this.closeRenameModal();
                         this.loadFiles();
                     } else {
                         showToast('重命名失败', 'error');
@@ -1764,6 +1828,11 @@
                     showToast('重命名失败: ' + error.message, 'error');
                     Logger.add(`重命名失败: ${error.message}`, 'error');
                 }
+            },
+
+            closeRenameModal() {
+                document.getElementById('renameModal').classList.remove('active');
+                state.renamingFile = null;
             },
 
             async deleteFile(filename) {
@@ -2055,6 +2124,20 @@
             // 预览弹窗关闭
             document.getElementById('closePreviewModal').addEventListener('click', () => {
                 document.getElementById('previewModal').classList.remove('active');
+            });
+
+            // 重命名弹窗
+            document.getElementById('confirmRename').addEventListener('click', () => FileManager.confirmRename());
+            document.getElementById('cancelRename').addEventListener('click', () => FileManager.closeRenameModal());
+            document.getElementById('closeRenameModal').addEventListener('click', () => FileManager.closeRenameModal());
+            document.getElementById('renameInput').addEventListener('keydown', (e) => {
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    FileManager.confirmRename();
+                }
+                if (e.key === 'Escape') {
+                    FileManager.closeRenameModal();
+                }
             });
 
             // 快捷键
