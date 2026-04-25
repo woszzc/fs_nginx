@@ -883,11 +883,11 @@
         /* 提示消息 */
         .toast-container {
             position: fixed;
-            top: 80px;
+            bottom: 20px;
             right: 20px;
             z-index: 2000;
             display: flex;
-            flex-direction: column;
+            flex-direction: column-reverse;
             gap: 10px;
         }
 
@@ -1176,6 +1176,26 @@
             </div>
             <div class="modal-footer">
                 <button class="btn btn-outline" id="clearLog">清空日志</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 登录弹窗 -->
+    <div class="modal-overlay" id="loginModal">
+        <div class="modal" style="max-width: 400px;">
+            <div class="modal-header">
+                <h2>🔑 管理员登录</h2>
+                <button class="modal-close" id="closeLoginModal">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="rename-field">
+                    <label class="rename-label" for="loginPassword">请输入管理员密码：</label>
+                    <input type="password" id="loginPassword" class="rename-input" placeholder="密码..." autocomplete="current-password">
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-outline" id="cancelLogin">取消</button>
+                <button class="btn btn-primary" id="confirmLogin">立即登录</button>
             </div>
         </div>
     </div>
@@ -1772,6 +1792,7 @@
                 document.body.appendChild(a);
                 a.click();
                 document.body.removeChild(a);
+                showToast(`下载 ${filename} 文件 操作成功`, 'success');
                 Logger.add(`下载文件: ${filename}`, 'success');
             },
 
@@ -2116,18 +2137,44 @@
                     showToast('已退出登录', 'info');
                     Logger.add('用户退出登录', 'info');
                 } else {
-                    // 登录
-                    const password = prompt('请输入管理员密码:');
-                    if (password === '123') {
-                        state.isLoggedIn = true;
-                        localStorage.setItem('isLoggedIn', 'true');
-                        updateLoginUI();
-                        showToast('登录成功', 'success');
-                        Logger.add('用户登录成功', 'success');
-                    } else if (password !== null) {
-                        showToast('密码错误', 'error');
-                        Logger.add('登录失败: 密码错误', 'error');
-                    }
+                    // 显示登录弹窗
+                    document.getElementById('loginModal').classList.add('active');
+                    const passwordInput = document.getElementById('loginPassword');
+                    passwordInput.value = '';
+                    setTimeout(() => passwordInput.focus(), 100);
+                }
+            });
+
+            document.getElementById('confirmLogin').addEventListener('click', () => {
+                const passwordInput = document.getElementById('loginPassword');
+                if (passwordInput.value === '123') {
+                    state.isLoggedIn = true;
+                    localStorage.setItem('isLoggedIn', 'true');
+                    updateLoginUI();
+                    document.getElementById('loginModal').classList.remove('active');
+                    showToast('登录成功', 'success');
+                    Logger.add('用户登录成功', 'success');
+                } else {
+                    showToast('密码错误', 'error');
+                    Logger.add('登录失败: 密码错误', 'error');
+                    passwordInput.select();
+                }
+            });
+
+            document.getElementById('cancelLogin').addEventListener('click', () => {
+                document.getElementById('loginModal').classList.remove('active');
+            });
+
+            document.getElementById('closeLoginModal').addEventListener('click', () => {
+                document.getElementById('loginModal').classList.remove('active');
+            });
+
+            document.getElementById('loginPassword').addEventListener('keydown', (e) => {
+                if (e.key === 'Enter') {
+                    document.getElementById('confirmLogin').click();
+                }
+                if (e.key === 'Escape') {
+                    document.getElementById('loginModal').classList.remove('active');
                 }
             });
 
