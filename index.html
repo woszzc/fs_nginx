@@ -1317,18 +1317,42 @@
                     
                     state.allFiles = [];
                     links.forEach(link => {
-                        const href = link.getAttribute('href');
-                        const name = decodeURIComponent(href);
-                        if (name === '../' || name === './' || name === '/') return;
+                        let href = link.getAttribute('href');
+                        let name = decodeURIComponent(href);
                         
-                        const text = link.textContent.trim();
-                        const sizeMatch = text.match(/(\d+)-([A-Za-z]+)/);
-                        const dateMatch = text.match(/(\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2})/);
+                        // 过滤掉当前目录、父目录和根目录链接
+                        if (name === '../' || name === './' || name === '/' || name === state.currentPath) return;
                         
+                        // 如果是绝对路径，提取相对于当前目录的部分
+                        if (name.startsWith(state.currentPath)) {
+                            name = name.substring(state.currentPath.length);
+                        }
+                        
+                        // 如果提取后为空或者是上级目录，跳过
+                        if (!name || name === '../' || name === './') return;
+
+                        // Nginx autoindex 的元数据通常在 <a> 标签后的文本节点中
+                        let size = '0';
+                        let date = '';
+                        
+                        const nextText = link.nextSibling?.textContent || '';
+                        const sizeMatch = nextText.match(/\s+(\d+)\s*$/) || nextText.match(/\s+(\d+[KMG]?B?)\s+/);
+                        const dateMatch = nextText.match(/(\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2})/) || nextText.match(/(\d{2}-[A-Za-z]{3}-\d{4}\s+\d{2}:\d{2})/);
+                        
+                        if (sizeMatch) size = sizeMatch[1];
+                        if (dateMatch) date = dateMatch[1];
+
+                        // 如果 textContent 中包含大小信息（某些服务器配置）
+                        const linkText = link.textContent.trim();
+                        if (!date) {
+                            const tdMatch = linkText.match(/(\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2})/);
+                            if (tdMatch) date = tdMatch[1];
+                        }
+
                         state.allFiles.push({
                             name: name,
-                            size: sizeMatch ? sizeMatch[1] : (name.endsWith('/') ? '-' : '0'),
-                            date: dateMatch ? dateMatch[1] : ''
+                            size: name.endsWith('/') ? '-' : size,
+                            date: date || ''
                         });
                     });
 
