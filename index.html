@@ -985,6 +985,53 @@
             to { transform: rotate(360deg); }
         }
 
+        /* 移动弹窗专用样式 */
+        .move-container {
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            overflow: hidden;
+            background: var(--bg);
+        }
+
+        .move-current-path {
+            padding: 10px 15px;
+            background: var(--card-bg);
+            border-bottom: 1px solid var(--border);
+            font-size: 13px;
+            color: var(--text-secondary);
+            font-weight: 500;
+        }
+
+        .move-folder-list {
+            max-height: 300px;
+            overflow-y: auto;
+            padding: 5px;
+        }
+
+        .move-folder-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 10px 12px;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: var(--transition);
+        }
+
+        .move-folder-item:hover {
+            background: rgba(64, 158, 255, 0.1);
+            color: var(--primary);
+        }
+
+        .move-folder-item.selected {
+            background: var(--primary);
+            color: white;
+        }
+
+        .move-folder-item .icon {
+            font-size: 18px;
+        }
+
         /* 响应式 */
         @media (max-width: 768px) {
             .file-header,
@@ -1050,6 +1097,7 @@
                 <button class="btn btn-primary" id="uploadBtn">⬆️ 上传</button>
                 <button class="btn btn-info" id="createFolderBtn">📁 新建文件夹</button>
                 <button class="btn btn-success" id="downloadBtn" disabled>⬇️ 下载</button>
+                <button class="btn btn-warning" id="moveBtn" disabled>📂 移动</button>
                 <button class="btn btn-danger" id="deleteBtn" disabled>🗑️ 删除</button>
             </div>
         </div>
@@ -1102,6 +1150,7 @@
     <div class="context-menu" id="contextMenu">
         <div class="context-menu-item" data-action="preview">👁️ 预览</div>
         <div class="context-menu-item" data-action="download">⬇️ 下载</div>
+        <div class="context-menu-item" data-action="move">📂 移动</div>
         <div class="context-menu-item" data-action="rename">✏️ 重命名</div>
         <div class="context-menu-divider"></div>
         <div class="context-menu-item danger" data-action="delete">🗑️ 删除</div>
@@ -1169,6 +1218,48 @@
             <div class="modal-footer">
                 <button class="btn btn-outline" id="cancelRename">取消</button>
                 <button class="btn btn-primary" id="confirmRename">确认重命名</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 新建文件夹弹窗 -->
+    <div class="modal-overlay" id="createFolderModal">
+        <div class="modal" style="max-width: 400px;">
+            <div class="modal-header">
+                <h2>📁 新建文件夹</h2>
+                <button class="modal-close" id="closeCreateFolderModal">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="rename-field">
+                    <label class="rename-label" for="folderNameInput">请输入文件夹名称：</label>
+                    <input type="text" id="folderNameInput" class="rename-input" placeholder="文件夹名称..." autocomplete="off">
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-outline" id="cancelCreateFolder">取消</button>
+                <button class="btn btn-primary" id="confirmCreateFolder">立即创建</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 移动文件弹窗 -->
+    <div class="modal-overlay" id="moveModal">
+        <div class="modal" style="max-width: 500px;">
+            <div class="modal-header">
+                <h2>📂 移动到...</h2>
+                <button class="modal-close" id="closeMoveModal">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="move-container">
+                    <div class="move-current-path" id="moveCurrentPath">当前位置: /data/</div>
+                    <div class="move-folder-list" id="moveFolderList">
+                        <!-- 文件夹列表将在这里渲染 -->
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-outline" id="cancelMove">取消</button>
+                <button class="btn btn-primary" id="confirmMove">移动到此处</button>
             </div>
         </div>
     </div>
@@ -1248,6 +1339,8 @@
             contextMenuTarget: null,
             renamingFile: null,
             renamingExtension: '',
+            movingFiles: [],
+            moveTargetFolder: null,
         };
 
         // ==================== 工具函数 ====================
@@ -1706,9 +1799,11 @@
                     }
                 });
 
-                document.getElementById('selectedCount').textContent = state.selectedFiles.size;
-                document.getElementById('downloadBtn').disabled = state.selectedFiles.size === 0;
-                document.getElementById('deleteBtn').disabled = state.selectedFiles.size === 0;
+                const count = state.selectedFiles.size;
+                document.getElementById('selectedCount').textContent = count;
+                document.getElementById('downloadBtn').disabled = count === 0;
+                document.getElementById('moveBtn').disabled = count === 0;
+                document.getElementById('deleteBtn').disabled = count === 0;
             },
 
             renderPagination() {
@@ -1737,6 +1832,9 @@
                         break;
                     case 'rename':
                         this.renameFile(filename);
+                        break;
+                    case 'move':
+                        this.moveFiles([filename]);
                         break;
                     case 'delete':
                         await this.deleteFile(filename);
@@ -1971,11 +2069,20 @@
             },
 
             async createFolder() {
-                const folderName = prompt('请输入文件夹名称:');
+                const modal = document.getElementById('createFolderModal');
+                const input = document.getElementById('folderNameInput');
+                input.value = '';
+                modal.classList.add('active');
+                setTimeout(() => input.focus(), 100);
+            },
+
+            async confirmCreateFolder() {
+                const input = document.getElementById('folderNameInput');
+                const folderName = input.value.trim();
                 if (!folderName) return;
 
-                const name = folderName.trim().replace(/\/$/, '');
-                if (!name) return;
+                const name = folderName.replace(/\/$/, '');
+                const modal = document.getElementById('createFolderModal');
 
                 try {
                     const response = await fetch(state.currentPath + encodeURIComponent(name) + '/', {
@@ -1985,6 +2092,7 @@
                     if (response.ok || response.status === 201) {
                         showToast('文件夹创建成功', 'success');
                         Logger.add(`创建文件夹: ${name}`, 'success');
+                        modal.classList.remove('active');
                         this.loadFiles();
                     } else {
                         showToast('文件夹创建失败: ' + (response.statusText || response.status), 'error');
@@ -1994,6 +2102,149 @@
                     showToast('文件夹创建失败: ' + error.message, 'error');
                     Logger.add(`创建文件夹失败: ${error.message}`, 'error');
                 }
+            },
+
+            closeCreateFolderModal() {
+                document.getElementById('createFolderModal').classList.remove('active');
+            },
+
+            // 移动文件相关
+            moveFiles(filenames) {
+                state.movingFiles = filenames;
+                state.moveTargetFolder = null;
+                this.renderMoveFolderList(CONFIG.DATA_PATH);
+                document.getElementById('moveModal').classList.add('active');
+            },
+
+            async renderMoveFolderList(path) {
+                const container = document.getElementById('moveFolderList');
+                const pathDisplay = document.getElementById('moveCurrentPath');
+                pathDisplay.textContent = `当前位置: ${path}`;
+                container.innerHTML = '<div class="loading">加载中...</div>';
+
+                try {
+                    const response = await fetch(path);
+                    const text = await response.text();
+                    const parser = new DOMParser();
+                    const doc = parser.parseFromString(text, 'text/html');
+                    const links = Array.from(doc.querySelectorAll('a'));
+
+                    let folders = [];
+                    
+                    // 添加“返回上级”
+                    if (path !== CONFIG.DATA_PATH) {
+                        const parentPath = path.split('/').filter(p => p).slice(0, -1).join('/') + '/';
+                        folders.push({ name: '.. (返回上级)', path: '/' + parentPath });
+                    }
+
+                    links.forEach(link => {
+                        const href = link.getAttribute('href');
+                        const name = decodeURIComponent(href);
+                        
+                        // 只需要目录，且排除当前正在移动的目录（防止循环移动）
+                        if (name.endsWith('/') && name !== './' && name !== '../') {
+                            const fullPath = path + name;
+                            // 检查是否在移动的文件列表中
+                            const isMoving = state.movingFiles.some(f => (path + f + '/') === fullPath);
+                            if (!isMoving) {
+                                folders.push({ name: name, path: fullPath });
+                            }
+                        }
+                    });
+
+                    if (folders.length === 0) {
+                        container.innerHTML = '<div style="padding: 20px; text-align: center; color: var(--text-muted);">无可用子文件夹</div>';
+                    } else {
+                        container.innerHTML = folders.map(f => `
+                            <div class="move-folder-item" data-path="${f.path}">
+                                <span class="icon">📁</span>
+                                <span class="name">${f.name}</span>
+                            </div>
+                        `).join('');
+
+                        container.querySelectorAll('.move-folder-item').forEach(item => {
+                            item.addEventListener('click', (e) => {
+                                const newPath = item.dataset.path;
+                                // 双击或点击图标进入
+                                if (e.detail === 2) {
+                                    this.renderMoveFolderList(newPath);
+                                } else {
+                                    container.querySelectorAll('.move-folder-item').forEach(i => i.classList.remove('selected'));
+                                    item.classList.add('selected');
+                                    state.moveTargetFolder = newPath;
+                                }
+                            });
+                            // 支持双击进入文件夹
+                            item.addEventListener('dblclick', () => {
+                                this.renderMoveFolderList(item.dataset.path);
+                            });
+                        });
+                    }
+                    
+                    // 更新当前选中的目标（默认为当前浏览的目录）
+                    state.moveTargetFolder = path;
+
+                } catch (error) {
+                    container.innerHTML = `<div style="padding: 20px; color: var(--danger);">加载失败: ${error.message}</div>`;
+                }
+            },
+
+            async confirmMove() {
+                if (!state.moveTargetFolder) {
+                    showToast('请选择目标文件夹', 'warning');
+                    return;
+                }
+
+                if (state.moveTargetFolder === state.currentPath) {
+                    showToast('目标文件夹与当前文件夹相同', 'warning');
+                    return;
+                }
+
+                const total = state.movingFiles.length;
+                let successCount = 0;
+                let failCount = 0;
+
+                for (const filename of state.movingFiles) {
+                    const source = state.currentPath + encodeURIComponent(filename);
+                    const destination = state.moveTargetFolder + encodeURIComponent(filename);
+
+                    try {
+                        const response = await fetch(source, {
+                            method: 'MOVE',
+                            headers: {
+                                'Destination': destination,
+                                'Overwrite': 'F'
+                            }
+                        });
+
+                        if (response.ok || response.status === 201 || response.status === 204) {
+                            successCount++;
+                            Logger.add(`移动文件: ${filename} -> ${state.moveTargetFolder}`, 'success');
+                        } else {
+                            failCount++;
+                            Logger.add(`移动文件失败: ${filename} (${response.status})`, 'error');
+                        }
+                    } catch (error) {
+                        failCount++;
+                        Logger.add(`移动文件出错: ${filename} (${error.message})`, 'error');
+                    }
+                }
+
+                if (successCount > 0) {
+                    showToast(`成功移动 ${successCount} 个项目`, 'success');
+                    this.loadFiles();
+                }
+                if (failCount > 0) {
+                    showToast(`${failCount} 个项目移动失败`, 'error');
+                }
+
+                this.closeMoveModal();
+            },
+
+            closeMoveModal() {
+                document.getElementById('moveModal').classList.remove('active');
+                state.movingFiles = [];
+                state.moveTargetFolder = null;
             },
 
             showContextMenu(x, y) {
@@ -2208,8 +2459,29 @@
             document.getElementById('cancelUpload').addEventListener('click', () => UploadManager.closeModal());
             document.getElementById('closeUploadModal').addEventListener('click', () => UploadManager.closeModal());
 
+            // 新建文件夹弹窗
+            document.getElementById('confirmCreateFolder').addEventListener('click', () => FileManager.confirmCreateFolder());
+            document.getElementById('cancelCreateFolder').addEventListener('click', () => FileManager.closeCreateFolderModal());
+            document.getElementById('closeCreateFolderModal').addEventListener('click', () => FileManager.closeCreateFolderModal());
+            document.getElementById('folderNameInput').addEventListener('keydown', (e) => {
+                if (e.key === 'Enter') FileManager.confirmCreateFolder();
+                if (e.key === 'Escape') FileManager.closeCreateFolderModal();
+            });
+
+            // 移动弹窗
+            document.getElementById('confirmMove').addEventListener('click', () => FileManager.confirmMove());
+            document.getElementById('cancelMove').addEventListener('click', () => FileManager.closeMoveModal());
+            document.getElementById('closeMoveModal').addEventListener('click', () => FileManager.closeMoveModal());
+
             // 下载
             document.getElementById('downloadBtn').addEventListener('click', () => FileManager.downloadSelected());
+
+            // 移动
+            document.getElementById('moveBtn').addEventListener('click', () => {
+                if (state.selectedFiles.size > 0) {
+                    FileManager.moveFiles([...state.selectedFiles]);
+                }
+            });
 
             // 删除
             document.getElementById('deleteBtn').addEventListener('click', () => FileManager.deleteSelected());
