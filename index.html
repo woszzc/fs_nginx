@@ -833,8 +833,14 @@
             color: var(--text-secondary);
         }
 
+        .rename-input-group {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
         .rename-input {
-            width: 100%;
+            flex: 1;
             padding: 12px;
             border: 2px solid var(--border);
             border-radius: 6px;
@@ -843,6 +849,17 @@
             color: var(--text);
             transition: var(--transition);
             outline: none;
+        }
+
+        .rename-extension {
+            padding: 12px;
+            background: var(--border-light);
+            border-radius: 6px;
+            color: var(--text-muted);
+            font-size: 14px;
+            font-weight: 500;
+            white-space: nowrap;
+            border: 2px solid transparent;
         }
 
         .rename-input:focus {
@@ -991,6 +1008,7 @@
             <h1>企业文件管理系统</h1>
         </div>
         <div class="navbar-actions">
+            <button class="btn btn-primary" id="loginBtn">🔑 登录</button>
             <button class="btn btn-outline btn-icon" id="themeToggle" title="切换主题">🌙</button>
             <button class="btn btn-outline btn-icon" id="viewToggle" title="切换视图">☰</button>
             <button class="btn btn-outline btn-icon" id="refreshBtn" title="刷新">🔄</button>
@@ -1132,8 +1150,11 @@
             <div class="modal-body">
                 <div class="rename-field">
                     <label class="rename-label" for="renameInput">请输入新的名称：</label>
-                    <input type="text" id="renameInput" class="rename-input" placeholder="输入名称..." autocomplete="off">
-                    <p class="rename-hint">提示：名称不能包含特殊字符 \ / : * ? " < > |</p>
+                    <div class="rename-input-group">
+                        <input type="text" id="renameInput" class="rename-input" placeholder="输入名称..." autocomplete="off">
+                        <span id="renameExtension" class="rename-extension" style="display: none;"></span>
+                    </div>
+                    <p class="rename-hint">提示：后缀名将被保留，仅修改主文件名</p>
                 </div>
             </div>
             <div class="modal-footer">
@@ -1188,6 +1209,7 @@
             selectedFiles: new Set(),
             currentPage: 1,
             currentPath: CONFIG.DATA_PATH,
+            isLoggedIn: localStorage.getItem('isLoggedIn') === 'true',
             sortBy: 'name',
             sortOrder: 'asc',
             viewMode: 'list', // list or grid
@@ -1196,6 +1218,7 @@
             uploadFiles: [],
             contextMenuTarget: null,
             renamingFile: null,
+            renamingExtension: '',
         };
 
         // ==================== 工具函数 ====================
@@ -1777,30 +1800,56 @@
             async renameFile(filename) {
                 state.renamingFile = filename;
                 const input = document.getElementById('renameInput');
-                input.value = filename.replace(/\/$/, '');
+                const extSpan = document.getElementById('renameExtension');
+                
+                let baseName = filename.replace(/\/$/, '');
+                let extension = '';
+
+                // 如果是文件且包含点，则分离后缀
+                if (!filename.endsWith('/')) {
+                    const dotIndex = baseName.lastIndexOf('.');
+                    if (dotIndex > 0) {
+                        extension = baseName.substring(dotIndex);
+                        baseName = baseName.substring(0, dotIndex);
+                    }
+                }
+
+                state.renamingExtension = extension;
+                input.value = baseName;
+                
+                if (extension) {
+                    extSpan.textContent = extension;
+                    extSpan.style.display = 'block';
+                } else {
+                    extSpan.style.display = 'none';
+                }
+
                 document.getElementById('renameModal').classList.add('active');
                 setTimeout(() => {
                     input.focus();
-                    const dotIndex = input.value.lastIndexOf('.');
-                    if (dotIndex > 0 && !filename.endsWith('/')) {
-                        input.setSelectionRange(0, dotIndex);
-                    } else {
-                        input.select();
-                    }
+                    input.select();
                 }, 100);
             },
 
             async confirmRename() {
                 const filename = state.renamingFile;
-                const newName = document.getElementById('renameInput').value.trim();
+                const baseNewName = document.getElementById('renameInput').value.trim();
                 
-                if (!newName || newName === filename.replace(/\/$/, '')) {
+                if (!baseNewName) {
+                    showToast('名称不能为空', 'warning');
+                    return;
+                }
+
+                const newName = baseNewName + state.renamingExtension;
+                const oldNameCompare = filename.replace(/\/$/, '');
+
+                if (newName === oldNameCompare) {
                     this.closeRenameModal();
                     return;
                 }
 
                 // 基本校验
-                if (/[\\/:*?"<>|]/.test(newName)) {
+                if (/[\\/:*?"<>|]/.test(baseNewName)) {
                     showToast('名称包含非法字符', 'error');
                     return;
                 }
@@ -1833,9 +1882,15 @@
             closeRenameModal() {
                 document.getElementById('renameModal').classList.remove('active');
                 state.renamingFile = null;
+                state.renamingExtension = '';
             },
 
             async deleteFile(filename) {
+                if (!state.isLoggedIn) {
+                    showToast('删除失败，请登录', 'error');
+                    Logger.add(`尝试删除 ${filename} 失败: 未登录`, 'error');
+                    return;
+                }
                 if (!confirm(`确定要删除 "${filename}" 吗？`)) return;
 
                 try {
@@ -1859,6 +1914,11 @@
             },
 
             async deleteSelected() {
+                if (!state.isLoggedIn) {
+                    showToast('删除失败，请登录', 'error');
+                    Logger.add('尝试批量删除失败: 未登录', 'error');
+                    return;
+                }
                 if (state.selectedFiles.size === 0) return;
                 if (!confirm(`确定要删除选中的 ${state.selectedFiles.size} 个项吗？`)) return;
 
@@ -2046,6 +2106,43 @@
 
         // ==================== 事件绑定 ====================
         function initEvents() {
+            // 登录
+            document.getElementById('loginBtn').addEventListener('click', () => {
+                if (state.isLoggedIn) {
+                    // 退出登录
+                    state.isLoggedIn = false;
+                    localStorage.setItem('isLoggedIn', 'false');
+                    updateLoginUI();
+                    showToast('已退出登录', 'info');
+                    Logger.add('用户退出登录', 'info');
+                } else {
+                    // 登录
+                    const password = prompt('请输入管理员密码:');
+                    if (password === '123') {
+                        state.isLoggedIn = true;
+                        localStorage.setItem('isLoggedIn', 'true');
+                        updateLoginUI();
+                        showToast('登录成功', 'success');
+                        Logger.add('用户登录成功', 'success');
+                    } else if (password !== null) {
+                        showToast('密码错误', 'error');
+                        Logger.add('登录失败: 密码错误', 'error');
+                    }
+                }
+            });
+
+            function updateLoginUI() {
+                const btn = document.getElementById('loginBtn');
+                if (state.isLoggedIn) {
+                    btn.textContent = '🚪 退出';
+                    btn.className = 'btn btn-outline';
+                } else {
+                    btn.textContent = '🔑 登录';
+                    btn.className = 'btn btn-primary';
+                }
+            }
+            updateLoginUI();
+
             // 上传
             document.getElementById('uploadBtn').addEventListener('click', () => {
                 document.getElementById('uploadModal').classList.add('active');
