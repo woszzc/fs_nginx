@@ -158,11 +158,240 @@
             justify-content: center;
         }
 
-        /* 主容器 */
+        /* 主布局 */
         .container {
-            max-width: 1400px;
-            margin: 0 auto;
+            width: 100%;
+            max-width: none;
+            margin: 0;
             padding: 20px;
+            display: flex;
+            gap: 20px;
+            height: calc(100vh - 70px);
+            overflow: hidden;
+        }
+
+        /* 左侧侧边栏 */
+        .sidebar-left {
+            width: 240px;
+            flex-shrink: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            overflow-y: auto;
+        }
+
+        .sidebar-card {
+            background: var(--card-bg);
+            border-radius: var(--radius);
+            box-shadow: var(--shadow-light);
+            padding: 15px;
+        }
+
+        .sidebar-title {
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 12px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .nav-list {
+            list-style: none;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .nav-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 10px 12px;
+            border-radius: 6px;
+            color: var(--text-secondary);
+            cursor: pointer;
+            transition: var(--transition);
+            font-size: 14px;
+        }
+
+        .nav-item:hover {
+            background: rgba(64, 158, 255, 0.1);
+            color: var(--primary);
+        }
+
+        .nav-item.active {
+            background: var(--primary);
+            color: white;
+        }
+
+        .nav-item .count {
+            margin-left: auto;
+            font-size: 12px;
+            opacity: 0.7;
+        }
+
+        /* 侧边栏统计样式 */
+        .sidebar-stats {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .sidebar-stat-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 8px 10px;
+            background: var(--bg);
+            border-radius: 6px;
+            font-size: 13px;
+        }
+
+        .sidebar-stat-item .label {
+            color: var(--text-muted);
+        }
+
+        .sidebar-stat-item .value {
+            font-weight: 600;
+            color: var(--text);
+        }
+
+        .sidebar-stat-item.highlight {
+            background: rgba(64, 158, 255, 0.1);
+            border: 1px dashed var(--primary);
+        }
+
+        .sidebar-stat-item.highlight .value {
+            color: var(--primary);
+        }
+
+        /* 中间内容区 */
+        .main-content {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            overflow-y: auto;
+            min-width: 0; /* 防止 flex 子元素溢出 */
+        }
+
+        /* 右侧详情面板 */
+        .sidebar-right {
+            width: 300px;
+            flex-shrink: 0;
+            background: var(--card-bg);
+            border-radius: var(--radius);
+            box-shadow: var(--shadow-light);
+            display: flex;
+            flex-direction: column;
+            overflow-y: auto;
+            transition: transform 0.3s ease, width 0.3s ease;
+        }
+
+        .sidebar-right.hidden {
+            width: 0;
+            padding: 0;
+            margin: 0;
+            overflow: hidden;
+            box-shadow: none;
+        }
+
+        .info-header {
+            padding: 20px;
+            border-bottom: 1px solid var(--border-light);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .info-body {
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .file-preview-large {
+            width: 100%;
+            aspect-ratio: 16/10;
+            background: var(--bg);
+            border-radius: var(--radius);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 64px;
+            border: 1px solid var(--border-light);
+        }
+
+        .info-section {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .info-row {
+            display: flex;
+            justify-content: space-between;
+            font-size: 13px;
+        }
+
+        .info-label {
+            color: var(--text-muted);
+        }
+
+        .info-value {
+            color: var(--text);
+            font-weight: 500;
+            word-break: break-all;
+            text-align: right;
+            max-width: 60%;
+        }
+
+        .info-actions {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-top: 10px;
+        }
+
+        /* 工具栏调整 */
+        .toolbar {
+            margin-bottom: 0;
+        }
+
+        /* 存储统计调整 */
+        .stats-bar {
+            margin-bottom: 0;
+        }
+
+        /* 面包屑调整 */
+        .breadcrumb {
+            margin-bottom: 0;
+        }
+
+        /* 响应式调整 */
+        @media (max-width: 1200px) {
+            .sidebar-right {
+                position: fixed;
+                right: 20px;
+                top: 90px;
+                bottom: 20px;
+                z-index: 90;
+                width: 320px;
+            }
+        }
+
+        @media (max-width: 768px) {
+            .sidebar-left {
+                display: none;
+            }
+            .container {
+                padding: 10px;
+            }
         }
 
         /* 工具栏 */
@@ -1074,76 +1303,133 @@
     </nav>
 
     <div class="container">
-        <!-- 工具栏 -->
-        <div class="toolbar">
-            <div class="search-box">
-                <input type="text" id="searchInput" placeholder="搜索文件名...">
-            </div>
-            <div class="filter-group">
-                <select id="typeFilter">
-                    <option value="">所有类型</option>
-                    <option value="image">图片</option>
-                    <option value="document">文档</option>
-                    <option value="video">视频</option>
-                    <option value="audio">音频</option>
-                    <option value="archive">压缩包</option>
-                    <option value="code">代码</option>
-                </select>
-                <select id="sortBy">
-                    <option value="name">按名称</option>
-                    <option value="size">按大小</option>
-                    <option value="date">按时间</option>
-                </select>
-                <button class="btn btn-primary" id="uploadBtn">⬆️ 上传</button>
-                <button class="btn btn-info" id="createFolderBtn">📁 新建文件夹</button>
-                <button class="btn btn-success" id="downloadBtn" disabled>⬇️ 下载</button>
-                <button class="btn btn-warning" id="moveBtn" disabled>📂 移动</button>
-                <button class="btn btn-danger" id="deleteBtn" disabled>🗑️ 删除</button>
-            </div>
-        </div>
-
-        <!-- 存储统计 -->
-        <div class="stats-bar">
-            <div class="stats-info">
-                <div class="stat-item">
-                    <span class="stat-label">文件总数</span>
-                    <span class="stat-value" id="totalFiles">0</span>
+        <!-- 左侧导航 -->
+        <aside class="sidebar-left">
+            <div class="sidebar-card">
+                <div class="sidebar-title">
+                    <span>🚀</span> 快捷访问
                 </div>
-                <div class="stat-item">
-                    <span class="stat-label">总大小</span>
-                    <span class="stat-value" id="totalSize">0 B</span>
+                <ul class="nav-list">
+                    <li class="nav-item active" data-nav="all">
+                        <span>📂</span> 所有文件
+                    </li>
+                    <li class="nav-item" data-nav="recent">
+                        <span>🕒</span> 最近上传
+                    </li>
+                    <li class="nav-item" data-nav="starred">
+                        <span>⭐</span> 我的收藏
+                    </li>
+                </ul>
+            </div>
+
+            <div class="sidebar-card">
+                <div class="sidebar-title">
+                    <span>🏷️</span> 文件分类
                 </div>
-                <div class="stat-item">
-                    <span class="stat-label">已选中</span>
-                    <span class="stat-value" id="selectedCount">0</span>
+                <ul class="nav-list">
+                    <li class="nav-item" data-type="image">
+                        <span>🖼️</span> 图片
+                    </li>
+                    <li class="nav-item" data-type="document">
+                        <span>📄</span> 文档
+                    </li>
+                    <li class="nav-item" data-type="video">
+                        <span>🎥</span> 视频
+                    </li>
+                    <li class="nav-item" data-type="audio">
+                        <span>🎵</span> 音频
+                    </li>
+                    <li class="nav-item" data-type="archive">
+                        <span>📦</span> 压缩包
+                    </li>
+                    <li class="nav-item" data-type="code">
+                        <span>💻</span> 代码
+                    </li>
+                </ul>
+            </div>
+
+            <div class="sidebar-card">
+                <div class="sidebar-title">
+                    <span>📊</span> 存储统计
+                </div>
+                <div class="sidebar-stats">
+                    <div class="sidebar-stat-item">
+                        <span class="label">文件总数</span>
+                        <span class="value" id="totalFiles">0</span>
+                    </div>
+                    <div class="sidebar-stat-item">
+                        <span class="label">总大小</span>
+                        <span class="value" id="totalSize">0 B</span>
+                    </div>
+                    <div class="sidebar-stat-item highlight">
+                        <span class="label">已选中</span>
+                        <span class="value" id="selectedCount">0</span>
+                    </div>
+                </div>
+                <div style="font-size: 11px; color: var(--text-muted); margin: 12px 0 6px 0; display: flex; justify-content: space-between;">
+                    <span>空间使用</span>
+                    <span><span id="usageText">0 B</span> / 10 GB</span>
+                </div>
+                <div class="storage-bar" style="height: 6px;">
+                    <div class="storage-fill" id="sidebarStorageFill" style="width: 0%"></div>
                 </div>
             </div>
-            <div style="display: flex; align-items: center; gap: 10px;">
-                <span style="font-size: 12px; color: var(--text-muted);">存储空间</span>
-                <div class="storage-bar">
-                    <div class="storage-fill" id="storageFill" style="width: 0%"></div>
+        </aside>
+
+        <!-- 中间内容区 -->
+        <main class="main-content">
+            <!-- 工具栏 -->
+            <div class="toolbar">
+                <div class="search-box">
+                    <input type="text" id="searchInput" placeholder="搜索文件名...">
+                </div>
+                <div class="filter-group">
+                    <select id="sortBy">
+                        <option value="name">按名称</option>
+                        <option value="size">按大小</option>
+                        <option value="date">按时间</option>
+                    </select>
+                    <button class="btn btn-primary" id="uploadBtn">⬆️ 上传</button>
+                    <button class="btn btn-info" id="createFolderBtn">📁 新建文件夹</button>
+                    <button class="btn btn-success" id="downloadBtn" disabled>⬇️ 下载</button>
+                    <button class="btn btn-warning" id="moveBtn" disabled>📂 移动</button>
+                    <button class="btn btn-danger" id="deleteBtn" disabled>🗑️ 删除</button>
                 </div>
             </div>
-        </div>
 
-        <!-- 面包屑导航 -->
-        <div class="breadcrumb" id="breadcrumb">
-            <div class="breadcrumb-item" data-path="/data/">🏠 根目录</div>
-        </div>
+            <!-- 面包屑导航 -->
+            <div class="breadcrumb" id="breadcrumb">
+                <div class="breadcrumb-item" data-path="/data/">🏠 根目录</div>
+            </div>
 
-        <!-- 文件容器 -->
-        <div class="file-container" id="fileContainer">
-            <div class="loading">加载中</div>
-        </div>
+            <!-- 文件容器 -->
+            <div class="file-container" id="fileContainer">
+                <div class="loading">加载中</div>
+            </div>
 
-        <!-- 分页 -->
-        <div class="pagination" id="pagination" style="display: none;">
-            <button id="prevPage">上一页</button>
-            <span class="current" id="currentPage">1</span>
-            <span>/</span>
-            <span id="totalPages">1</span>
-            <button id="nextPage">下一页</button>
-        </div>
+            <!-- 分页 -->
+            <div class="pagination" id="pagination" style="display: none;">
+                <button id="prevPage">上一页</button>
+                <span class="current" id="currentPage">1</span>
+                <span>/</span>
+                <span id="totalPages">1</span>
+                <button id="nextPage">下一页</button>
+            </div>
+        </main>
+
+        <!-- 右侧详情面板 -->
+        <aside class="sidebar-right hidden" id="fileInfoPane">
+            <div class="info-header">
+                <h3 style="font-size: 16px;">🔍 详情</h3>
+                <button class="modal-close" id="closeInfoPane" style="position: static;">&times;</button>
+            </div>
+            <div class="info-body" id="infoBody">
+                <!-- 详情内容将由 JS 动态生成 -->
+                <div style="text-align: center; color: var(--text-muted); padding: 40px 0;">
+                    选择文件查看详情
+                </div>
+            </div>
+        </aside>
     </div>
 
     <!-- 右键菜单 -->
@@ -1341,6 +1627,8 @@
             renamingExtension: '',
             movingFiles: [],
             moveTargetFolder: null,
+            currentType: '',
+            currentNav: 'all',
         };
 
         // ==================== 工具函数 ====================
@@ -1585,9 +1873,17 @@
                 }
 
                 // 类型过滤
-                const typeFilter = document.getElementById('typeFilter').value;
+                const typeFilter = state.currentType;
                 if (typeFilter) {
                     files = files.filter(f => Utils.getFileType(f.name) === typeFilter);
+                }
+
+                // 快捷导航
+                if (state.currentNav === 'recent') {
+                    files.sort((a, b) => new Date(b.date) - new Date(a.date));
+                    files = files.slice(0, 50);
+                } else if (state.currentNav === 'starred') {
+                    files = files.filter(f => f.name.toLowerCase().includes('star'));
                 }
 
                 // 排序
@@ -1780,13 +2076,19 @@
             updateStats() {
                 document.getElementById('totalFiles').textContent = state.allFiles.length;
                 const totalBytes = state.allFiles.reduce((sum, f) => sum + (parseInt(f.size) || 0), 0);
-                document.getElementById('totalSize').textContent = Utils.formatSize(totalBytes);
+                const formattedSize = Utils.formatSize(totalBytes);
+                document.getElementById('totalSize').textContent = formattedSize;
                 document.getElementById('selectedCount').textContent = state.selectedFiles.size;
                 
                 // 存储使用率（假设 10GB 限制）
                 const storageLimit = 10 * 1024 * 1024 * 1024;
                 const usagePercent = Math.min((totalBytes / storageLimit) * 100, 100);
-                document.getElementById('storageFill').style.width = usagePercent + '%';
+                
+                // 更新侧边栏统计
+                const sidebarFill = document.getElementById('sidebarStorageFill');
+                const usageText = document.getElementById('usageText');
+                if (sidebarFill) sidebarFill.style.width = usagePercent + '%';
+                if (usageText) usageText.textContent = formattedSize;
             },
 
             updateSelection() {
@@ -1804,6 +2106,78 @@
                 document.getElementById('downloadBtn').disabled = count === 0;
                 document.getElementById('moveBtn').disabled = count === 0;
                 document.getElementById('deleteBtn').disabled = count === 0;
+
+                // 更新详情面板
+                this.updateFileInfoPane();
+            },
+
+            updateFileInfoPane() {
+                const pane = document.getElementById('fileInfoPane');
+                const body = document.getElementById('infoBody');
+                
+                if (state.selectedFiles.size !== 1) {
+                    if (state.selectedFiles.size > 1) {
+                        body.innerHTML = `
+                            <div style="text-align: center; color: var(--text-muted); padding: 40px 0;">
+                                <div style="font-size: 48px; margin-bottom: 10px;">📚</div>
+                                已选中 ${state.selectedFiles.size} 个项目
+                            </div>
+                        `;
+                        pane.classList.remove('hidden');
+                    } else {
+                        pane.classList.add('hidden');
+                    }
+                    return;
+                }
+
+                const filename = Array.from(state.selectedFiles)[0];
+                const file = state.allFiles.find(f => f.name === filename);
+                if (!file) return;
+
+                const isFolder = filename.endsWith('/');
+                const ext = isFolder ? '' : filename.split('.').pop().toLowerCase();
+                const icon = Utils.getFileIcon(filename);
+                const url = state.currentPath + encodeURIComponent(filename);
+
+                pane.classList.remove('hidden');
+                
+                let previewHtml = `<div class="file-preview-large">${icon}</div>`;
+                if (!isFolder && ['jpg', 'jpeg', 'png', 'gif', 'bmp', 'svg', 'webp'].includes(ext)) {
+                    previewHtml = `<img src="${url}" class="file-preview-large" style="object-fit: cover;">`;
+                }
+
+                body.innerHTML = `
+                    <div class="info-section">
+                        ${previewHtml}
+                        <h4 style="font-size: 15px; word-break: break-all; text-align: center; margin-top: 10px;">${Utils.escapeHtml(filename)}</h4>
+                    </div>
+                    
+                    <div class="info-section">
+                        <div class="info-row">
+                            <span class="info-label">类型</span>
+                            <span class="info-value">${isFolder ? '文件夹' : ext.toUpperCase() + ' 文件'}</span>
+                        </div>
+                        <div class="info-row">
+                            <span class="info-label">大小</span>
+                            <span class="info-value">${Utils.formatSize(file.size)}</span>
+                        </div>
+                        <div class="info-row">
+                            <span class="info-label">修改时间</span>
+                            <span class="info-value">${Utils.formatDate(file.date)}</span>
+                        </div>
+                        <div class="info-row">
+                            <span class="info-label">位置</span>
+                            <span class="info-value">${state.currentPath}</span>
+                        </div>
+                    </div>
+
+                    <div class="info-actions">
+                        ${!isFolder ? `<button class="btn btn-primary btn-sm" onclick="FileManager.previewFile('${Utils.escapeHtml(filename)}')">👁️ 预览</button>` : ''}
+                        ${!isFolder ? `<button class="btn btn-success btn-sm" onclick="FileManager.downloadFile('${Utils.escapeHtml(filename)}')">⬇️ 下载</button>` : ''}
+                        <button class="btn btn-warning btn-sm" onclick="FileManager.renameFile('${Utils.escapeHtml(filename)}')">✏️ 改名</button>
+                        <button class="btn btn-danger btn-sm" onclick="FileManager.deleteFile('${Utils.escapeHtml(filename)}')">🗑️ 删除</button>
+                    </div>
+                `;
             },
 
             renderPagination() {
@@ -2486,13 +2860,39 @@
             // 删除
             document.getElementById('deleteBtn').addEventListener('click', () => FileManager.deleteSelected());
 
+            // 侧边栏导航
+            document.querySelectorAll('.nav-item').forEach(item => {
+                item.addEventListener('click', () => {
+                    document.querySelectorAll('.nav-item').forEach(i => i.classList.remove('active'));
+                    item.classList.add('active');
+
+                    if (item.dataset.nav) {
+                        state.currentNav = item.dataset.nav;
+                        state.currentType = '';
+                        if (state.currentNav === 'all') {
+                            state.currentPath = CONFIG.DATA_PATH;
+                            FileManager.loadFiles();
+                        } else {
+                            FileManager.applyFilters();
+                        }
+                    } else if (item.dataset.type) {
+                        state.currentType = item.dataset.type;
+                        state.currentNav = '';
+                        FileManager.applyFilters();
+                    }
+                });
+            });
+
+            // 关闭详情面板
+            document.getElementById('closeInfoPane').addEventListener('click', () => {
+                state.selectedFiles.clear();
+                FileManager.updateSelection();
+            });
+
             // 搜索
             document.getElementById('searchInput').addEventListener('input', Utils.debounce(() => {
                 FileManager.applyFilters();
             }, 300));
-
-            // 类型过滤
-            document.getElementById('typeFilter').addEventListener('change', () => FileManager.applyFilters());
 
             // 排序
             document.getElementById('sortBy').addEventListener('change', (e) => {
