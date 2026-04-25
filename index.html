@@ -227,36 +227,43 @@
         /* 面包屑导航 */
         .breadcrumb {
             background: var(--card-bg);
-            padding: 10px 20px;
+            padding: 15px 25px;
             border-radius: var(--radius);
             box-shadow: var(--shadow-light);
-            margin-bottom: 20px;
+            margin-bottom: 15px;
             display: flex;
             align-items: center;
-            gap: 8px;
-            font-size: 14px;
+            gap: 12px;
+            font-size: 20px;
+            font-weight: 600;
+            border-left: 5px solid var(--primary);
         }
 
         .breadcrumb-item {
             display: flex;
             align-items: center;
             gap: 8px;
-            color: var(--text-secondary);
+            color: var(--primary);
             cursor: pointer;
             transition: var(--transition);
+            padding: 4px 8px;
+            border-radius: 4px;
         }
 
         .breadcrumb-item:hover {
-            color: var(--primary);
+            background: rgba(64, 158, 255, 0.1);
         }
 
         .breadcrumb-item.active {
-            color: var(--text-muted);
+            color: var(--text);
             cursor: default;
+            background: transparent;
         }
 
         .breadcrumb-separator {
             color: var(--text-muted);
+            font-weight: normal;
+            opacity: 0.6;
         }
 
         /* 存储统计 */
@@ -1047,11 +1054,6 @@
             </div>
         </div>
 
-        <!-- 面包屑导航 -->
-        <div class="breadcrumb" id="breadcrumb">
-            <div class="breadcrumb-item" data-path="/data/">🏠 根目录</div>
-        </div>
-
         <!-- 存储统计 -->
         <div class="stats-bar">
             <div class="stats-info">
@@ -1074,6 +1076,11 @@
                     <div class="storage-fill" id="storageFill" style="width: 0%"></div>
                 </div>
             </div>
+        </div>
+
+        <!-- 面包屑导航 -->
+        <div class="breadcrumb" id="breadcrumb">
+            <div class="breadcrumb-item" data-path="/data/">🏠 根目录</div>
         </div>
 
         <!-- 文件容器 -->
@@ -2345,6 +2352,12 @@
                         overlay.classList.remove('active');
                     }
                 });
+            });
+
+            // 禁用返回键
+            history.pushState(null, null, document.URL);
+            window.addEventListener('popstate', function () {
+                history.pushState(null, null, document.URL);
             });
         }
 
