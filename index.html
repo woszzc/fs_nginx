@@ -134,6 +134,11 @@
             color: white;
         }
 
+        .btn-info {
+            background: var(--info);
+            color: white;
+        }
+
         .btn-outline {
             background: transparent;
             border: 1px solid var(--border);
@@ -215,6 +220,41 @@
             background: var(--bg);
             color: var(--text);
             cursor: pointer;
+        }
+
+        /* 面包屑导航 */
+        .breadcrumb {
+            background: var(--card-bg);
+            padding: 10px 20px;
+            border-radius: var(--radius);
+            box-shadow: var(--shadow-light);
+            margin-bottom: 20px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 14px;
+        }
+
+        .breadcrumb-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            color: var(--text-secondary);
+            cursor: pointer;
+            transition: var(--transition);
+        }
+
+        .breadcrumb-item:hover {
+            color: var(--primary);
+        }
+
+        .breadcrumb-item.active {
+            color: var(--text-muted);
+            cursor: default;
+        }
+
+        .breadcrumb-separator {
+            color: var(--text-muted);
         }
 
         /* 存储统计 */
@@ -957,9 +997,15 @@
                     <option value="date">按时间</option>
                 </select>
                 <button class="btn btn-primary" id="uploadBtn">⬆️ 上传</button>
+                <button class="btn btn-info" id="createFolderBtn">📁 新建文件夹</button>
                 <button class="btn btn-success" id="downloadBtn" disabled>⬇️ 下载</button>
                 <button class="btn btn-danger" id="deleteBtn" disabled>🗑️ 删除</button>
             </div>
+        </div>
+
+        <!-- 面包屑导航 -->
+        <div class="breadcrumb" id="breadcrumb">
+            <div class="breadcrumb-item" data-path="/data/">🏠 根目录</div>
         </div>
 
         <!-- 存储统计 -->
@@ -1113,6 +1159,7 @@
             filteredFiles: [],
             selectedFiles: new Set(),
             currentPage: 1,
+            currentPath: CONFIG.DATA_PATH,
             sortBy: 'name',
             sortOrder: 'asc',
             viewMode: 'list', // list or grid
@@ -1147,6 +1194,7 @@
             },
 
             getFileIcon(filename) {
+                if (filename.endsWith('/')) return '📁';
                 const ext = filename.split('.').pop().toLowerCase();
                 const iconMap = {
                     image: ['jpg', 'jpeg', 'png', 'gif', 'bmp', 'svg', 'webp', 'ico'],
@@ -1260,7 +1308,7 @@
         const FileManager = {
             async loadFiles() {
                 try {
-                    const response = await fetch(CONFIG.DATA_PATH);
+                    const response = await fetch(state.currentPath);
                     const html = await response.text();
                     
                     const parser = new DOMParser();
@@ -1271,7 +1319,7 @@
                     links.forEach(link => {
                         const href = link.getAttribute('href');
                         const name = decodeURIComponent(href);
-                        if (name === '../' || name === './' || name === '/' || name.endsWith('/')) return;
+                        if (name === '../' || name === './' || name === '/') return;
                         
                         const text = link.textContent.trim();
                         const sizeMatch = text.match(/(\d+)-([A-Za-z]+)/);
@@ -1279,19 +1327,54 @@
                         
                         state.allFiles.push({
                             name: name,
-                            size: sizeMatch ? sizeMatch[1] : '0',
+                            size: sizeMatch ? sizeMatch[1] : (name.endsWith('/') ? '-' : '0'),
                             date: dateMatch ? dateMatch[1] : ''
                         });
                     });
 
                     this.applyFilters();
-                    Logger.add(`加载文件列表成功，共 ${state.allFiles.length} 个文件`, 'success');
+                    this.renderBreadcrumb();
+                    Logger.add(`加载目录成功: ${state.currentPath}`, 'success');
                 } catch (error) {
                     console.error('加载文件列表失败:', error);
                     document.getElementById('fileContainer').innerHTML = 
                         '<div class="empty-state"><div class="icon">⚠️</div><p>加载失败，请检查 Nginx 配置</p></div>';
                     Logger.add('加载文件列表失败: ' + error.message, 'error');
                 }
+            },
+
+            renderBreadcrumb() {
+                const container = document.getElementById('breadcrumb');
+                const pathParts = state.currentPath.split('/').filter(p => p);
+                
+                // 基础路径通常是 /data/
+                const baseIndex = pathParts.indexOf('data');
+                const relativeParts = baseIndex !== -1 ? pathParts.slice(baseIndex + 1) : pathParts;
+                
+                let html = `<div class="breadcrumb-item" data-path="/data/">🏠 根目录</div>`;
+                let currentBuildPath = '/data/';
+                
+                relativeParts.forEach((part, index) => {
+                    currentBuildPath += part + '/';
+                    html += `<span class="breadcrumb-separator">/</span>`;
+                    const isActive = index === relativeParts.length - 1;
+                    html += `
+                        <div class="breadcrumb-item ${isActive ? 'active' : ''}" data-path="${currentBuildPath}">
+                            ${Utils.escapeHtml(part)}
+                        </div>
+                    `;
+                });
+                
+                container.innerHTML = html;
+
+                // 绑定面包屑点击事件
+                container.querySelectorAll('.breadcrumb-item:not(.active)').forEach(item => {
+                    item.addEventListener('click', () => {
+                        state.currentPath = item.dataset.path;
+                        state.selectedFiles.clear();
+                        this.loadFiles();
+                    });
+                });
             },
 
             applyFilters() {
@@ -1427,7 +1510,13 @@
                     item.addEventListener('click', (e) => {
                         if (e.target.closest('.file-action-btn') || e.target.closest('.file-checkbox')) return;
                         const name = item.dataset.name;
-                        this.previewFile(name);
+                        if (name.endsWith('/')) {
+                            state.currentPath += name;
+                            state.selectedFiles.clear();
+                            this.loadFiles();
+                        } else {
+                            this.previewFile(name);
+                        }
                     });
                 });
 
@@ -1543,15 +1632,25 @@
             },
 
             previewFile(filename) {
-                const url = CONFIG.DATA_PATH + encodeURIComponent(filename);
+                const url = state.currentPath + encodeURIComponent(filename);
                 const ext = filename.split('.').pop().toLowerCase();
                 const title = document.getElementById('previewTitle');
                 const content = document.getElementById('previewContent');
 
                 title.textContent = '📄 ' + filename;
 
+                // 文件夹不支持预览
+                if (filename.endsWith('/')) {
+                    content.innerHTML = `
+                        <div class="preview-unsupported">
+                            <div class="icon">📁</div>
+                            <p>这是一个文件夹</p>
+                            <button class="btn btn-primary" style="margin-top: 20px;" onclick="state.currentPath += '${Utils.escapeHtml(filename)}'; FileManager.loadFiles(); document.getElementById('previewModal').classList.remove('active');">📂 进入文件夹</button>
+                        </div>
+                    `;
+                }
                 // 图片预览
-                if (['jpg', 'jpeg', 'png', 'gif', 'bmp', 'svg', 'webp'].includes(ext)) {
+                else if (['jpg', 'jpeg', 'png', 'gif', 'bmp', 'svg', 'webp'].includes(ext)) {
                     content.innerHTML = `<img src="${url}" class="preview-image" alt="${Utils.escapeHtml(filename)}">`;
                 }
                 // 文本预览
@@ -1581,7 +1680,8 @@
             },
 
             downloadFile(filename) {
-                const url = CONFIG.DATA_PATH + encodeURIComponent(filename);
+                if (filename.endsWith('/')) return; // 暂不支持文件夹下载
+                const url = state.currentPath + encodeURIComponent(filename);
                 const a = document.createElement('a');
                 a.href = url;
                 a.download = filename;
@@ -1594,35 +1694,43 @@
             downloadSelected() {
                 if (state.selectedFiles.size === 0) return;
 
-                if (state.selectedFiles.size === 1) {
-                    this.downloadFile([...state.selectedFiles][0]);
+                const files = [...state.selectedFiles].filter(f => !f.endsWith('/'));
+                if (files.length === 0) {
+                    showToast('文件夹暂不支持批量下载', 'warning');
+                    return;
+                }
+
+                if (files.length === 1) {
+                    this.downloadFile(files[0]);
                 } else {
                     // 多个文件逐个下载
-                    [...state.selectedFiles].forEach((filename, index) => {
+                    files.forEach((filename, index) => {
                         setTimeout(() => {
                             this.downloadFile(filename);
                         }, index * 500);
                     });
-                    Logger.add(`批量下载 ${state.selectedFiles.size} 个文件`, 'success');
+                    Logger.add(`批量下载 ${files.length} 个文件`, 'success');
                 }
             },
 
             async renameFile(filename) {
-                const newName = prompt('请输入新文件名:', filename);
-                if (!newName || newName === filename) return;
+                const newName = prompt('请输入新名称:', filename.replace(/\/$/, ''));
+                if (!newName || newName === filename.replace(/\/$/, '')) return;
+
+                const destinationName = filename.endsWith('/') ? newName + '/' : newName;
 
                 try {
                     // 使用 WebDAV MOVE 方法
-                    const response = await fetch(CONFIG.DATA_PATH + encodeURIComponent(filename), {
+                    const response = await fetch(state.currentPath + encodeURIComponent(filename), {
                         method: 'MOVE',
                         headers: {
-                            'Destination': CONFIG.DATA_PATH + encodeURIComponent(newName)
+                            'Destination': state.currentPath + encodeURIComponent(destinationName)
                         }
                     });
 
                     if (response.ok) {
                         showToast('重命名成功', 'success');
-                        Logger.add(`重命名: ${filename} → ${newName}`, 'success');
+                        Logger.add(`重命名: ${filename} → ${destinationName}`, 'success');
                         this.loadFiles();
                     } else {
                         showToast('重命名失败', 'error');
@@ -1638,13 +1746,13 @@
                 if (!confirm(`确定要删除 "${filename}" 吗？`)) return;
 
                 try {
-                    const response = await fetch(CONFIG.DATA_PATH + encodeURIComponent(filename), {
+                    const response = await fetch(state.currentPath + encodeURIComponent(filename), {
                         method: 'DELETE'
                     });
 
                     if (response.ok) {
                         showToast('删除成功', 'success');
-                        Logger.add(`删除文件: ${filename}`, 'success');
+                        Logger.add(`删除: ${filename}`, 'success');
                         state.selectedFiles.delete(filename);
                         this.loadFiles();
                     } else {
@@ -1659,12 +1767,12 @@
 
             async deleteSelected() {
                 if (state.selectedFiles.size === 0) return;
-                if (!confirm(`确定要删除选中的 ${state.selectedFiles.size} 个文件吗？`)) return;
+                if (!confirm(`确定要删除选中的 ${state.selectedFiles.size} 个项吗？`)) return;
 
                 let success = 0;
                 for (const filename of state.selectedFiles) {
                     try {
-                        const response = await fetch(CONFIG.DATA_PATH + encodeURIComponent(filename), {
+                        const response = await fetch(state.currentPath + encodeURIComponent(filename), {
                             method: 'DELETE'
                         });
                         if (response.ok) success++;
@@ -1673,10 +1781,36 @@
                     }
                 }
 
-                showToast(`成功删除 ${success} 个文件`, success > 0 ? 'success' : 'error');
-                Logger.add(`批量删除 ${success} 个文件`, success > 0 ? 'success' : 'error');
+                showToast(`成功删除 ${success} 个项`, success > 0 ? 'success' : 'error');
+                Logger.add(`批量删除 ${success} 个项`, success > 0 ? 'success' : 'error');
                 state.selectedFiles.clear();
                 this.loadFiles();
+            },
+
+            async createFolder() {
+                const folderName = prompt('请输入文件夹名称:');
+                if (!folderName) return;
+
+                const name = folderName.trim().replace(/\/$/, '');
+                if (!name) return;
+
+                try {
+                    const response = await fetch(state.currentPath + encodeURIComponent(name) + '/', {
+                        method: 'MKCOL'
+                    });
+
+                    if (response.ok || response.status === 201) {
+                        showToast('文件夹创建成功', 'success');
+                        Logger.add(`创建文件夹: ${name}`, 'success');
+                        this.loadFiles();
+                    } else {
+                        showToast('文件夹创建失败: ' + (response.statusText || response.status), 'error');
+                        Logger.add(`创建文件夹失败: ${name} (${response.status})`, 'error');
+                    }
+                } catch (error) {
+                    showToast('文件夹创建失败: ' + error.message, 'error');
+                    Logger.add(`创建文件夹失败: ${error.message}`, 'error');
+                }
             },
 
             showContextMenu(x, y) {
@@ -1777,7 +1911,7 @@
                     uploadStatus.textContent = `上传中 ${i + 1}/${state.uploadFiles.length}: ${file.name}`;
 
                     try {
-                        const response = await fetch(CONFIG.DATA_PATH + encodeURIComponent(file.name), {
+                        const response = await fetch(state.currentPath + encodeURIComponent(file.name), {
                             method: 'PUT',
                             body: file
                         });
@@ -1823,6 +1957,7 @@
             document.getElementById('uploadBtn').addEventListener('click', () => {
                 document.getElementById('uploadModal').classList.add('active');
             });
+            document.getElementById('createFolderBtn').addEventListener('click', () => FileManager.createFolder());
             document.getElementById('confirmUpload').addEventListener('click', () => UploadManager.upload());
             document.getElementById('cancelUpload').addEventListener('click', () => UploadManager.closeModal());
             document.getElementById('closeUploadModal').addEventListener('click', () => UploadManager.closeModal());
